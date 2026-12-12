@@ -143,7 +143,7 @@ async function save(){
 }
 /* page errors go to data/errors.json (no names or emails), never to a pop-up */
 const ERRS={q:{},t:0};
-function noteError(msg,where){msg=String(msg||'Unknown error').replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g,'(email)').slice(0,300);where=String(where||'').slice(0,200);const k=hsh(msg+'|'+where),q=ERRS.q[k]||(ERRS.q[k]={message:msg,where,count:0});q.count++;q.last=Date.now();if(!ERRS.t&&!PREVIEW)ERRS.t=setTimeout(sendErrors,5000)}
+function noteError(msg,where){if(/message channel closed|Extension context|chrome-extension:|moz-extension:/i.test(String(msg)+' '+String(where)))return;msg=String(msg||'Unknown error').replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g,'(email)').slice(0,300);where=String(where||'').slice(0,200);const k=hsh(msg+'|'+where),q=ERRS.q[k]||(ERRS.q[k]={message:msg,where,count:0});q.count++;q.last=Date.now();if(!ERRS.t&&!PREVIEW)ERRS.t=setTimeout(sendErrors,5000)}
 function sendErrors(){ERRS.t=0;const q=ERRS.q,keys=Object.keys(q);if(!keys.length||!(RS()&&RS().token()))return;ERRS.q={};
   call('/data/errors','GET').catch(e=>{if(e.status===404)return {data:{errors:{}},sha:null};throw e}).then(b=>{const cur=(b.data&&b.data.errors)||{},cut=Date.now()-7*86400000,out={};Object.keys(cur).forEach(k=>{if(cur[k]&&cur[k].last>cut)out[k]=cur[k]});
     keys.forEach(k=>{const o=out[k];out[k]=o?Object.assign(o,{count:(o.count||0)+q[k].count,last:q[k].last}):Object.assign(q[k],{first:q[k].last})});Object.keys(out).sort((x,y)=>out[y].last-out[x].last).slice(40).forEach(k=>delete out[k]);return call('/data/errors','PUT',{content:{errors:out},sha:b.sha||null})}).catch(()=>{})}
@@ -538,10 +538,10 @@ function pickFlow(fid){selE=fid;sel=null;markSel();showHandles();const p=P(cur),
 
 /* ---------------- right rail ---------------- */
 const RR=$('#rr');let EC=null,rewireHead=()=>{};
-function closeRR(){RR.classList.remove('open');RR.setAttribute('aria-hidden','true');if(window.MismoBack)MismoBack.check()}
+function closeRR(){RR.classList.remove('open','slim');RR.setAttribute('aria-hidden','true');if(window.MismoBack)MismoBack.check()}
 if(window.MismoBack)MismoBack.layer({isOpen:()=>RR.classList.contains('open'),close:()=>{closeRR();sel=null;selE=null;markSel();showHandles()}});
 function openRR(){RR.classList.add('open');RR.setAttribute('aria-hidden','false');$('#rr-b').scrollTop=0;if(window.MismoBack)MismoBack.check()}
-function rrHead(color,small,title,btns){const h=$('#rr-h');h.style.background=`linear-gradient(120deg,${color},color-mix(in srgb,${color} 62%,#06202f))`;
+function rrHead(color,small,title,btns){RR.classList.remove('slim');const h=$('#rr-h');h.style.background=`linear-gradient(120deg,${color},color-mix(in srgb,${color} 62%,#06202f))`;
   h.innerHTML=`<small>${esc(small)}</small><h2>${esc(title)}</h2><div class="crow2">${btns||''}</div><div class="rr-x"><button type="button" id="rr-wide" title="${RR.classList.contains('wide')?'Back to normal size':'Expand'}"><svg viewBox="0 0 24 24">${RR.classList.contains('wide')?'<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>':'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'}</svg></button><button type="button" id="rr-close" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
   $('#rr-wide').onclick=()=>{RR.classList.toggle('wide');rrHead(color,small,title,btns);rewireHead()};$('#rr-close').onclick=()=>{closeRR();sel=null;selE=null;markSel();showHandles()}}
 function placesOf(name){const out=[];for(const k in M.procs){if(!PA[k])continue;M.procs[k].nodes.forEach(n=>{if(n.n===name&&isAct(n))out.push({k,id:n.id})})}return out}
@@ -560,7 +560,7 @@ function showStep(s,focus){
   const pl=placesOf(s.name);if(isAct({t:s.t})&&s.name)R.push(`<div class="sec"><h3>Where It Appears (${pl.length})</h3><div class="where">${pl.map(x=>`<button type="button" data-k="${esc(x.k)}" data-i="${esc(x.id)}"><b>${esc(P(x.k).name)}</b><br>${esc((PA[x.k]||[]).map(i=>P(i).name).join(' › '))}</button>`).join('')}</div></div>`);
   if(n){const ins=p.flows.filter(f=>f.t===n.id),outs=p.flows.filter(f=>f.s===n.id),nm=id=>{const x=p.nodes.find(y=>y.id===id);return x?(x.n||nodeKind(x.t)):''};
     R.push(`<div class="sec"><h3>Comes After</h3><div class="conn">${ins.length?ins.map(f=>`<div>${esc(nm(f.s))}${f.n?` <span class="tag">${esc(f.n)}</span>`:''}</div>`).join(''):'<span class="none">Nothing; this is where it begins.</span>'}</div><h3 style="margin-top:14px">Leads To</h3><div class="conn">${outs.length?outs.map(f=>`<div>${esc(nm(f.t))}${f.n?` <span class="tag">${esc(f.n)}</span>`:''}</div>`).join(''):'<span class="none">Nothing; this is where it ends.</span>'}</div></div>`)}
-  EC=null;$('#rr-b').innerHTML=`<div class="col">${L.join('')}</div><div class="col">${R.join('')}</div>`;openRR();
+  EC=null;$('#rr-b').innerHTML=`<div class="col">${L.join('')}</div><div class="col">${R.join('')}</div>`;RR.classList.toggle('slim',!hasWU(d));openRR();
   $$('#rr-b [data-wg]').forEach(x=>x.onclick=()=>openWG(x.dataset.wg));
   $$('#rr-b .where button').forEach(x=>x.onclick=()=>{navPath=PA[x.dataset.k]||[M.meta.root,x.dataset.k];openProc(x.dataset.k);setTimeout(()=>pick(x.dataset.i),80)})}
 function showGroup(n){const p=P(cur);const kids=p.nodes.filter(k=>k.in===n.id&&isAct(k));rrHead(colOf(cur),'Group in '+p.name,n.n||'Group','');rewireHead=()=>{};EC=null;
