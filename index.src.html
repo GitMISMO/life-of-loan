@@ -592,7 +592,7 @@ body.railmini .hq .mast-right .theme-btn span{display:none}
   <div class="clist" id="ch-list"></div>
 </div></section>
 <section class="page" id="pg-health"><div class="pg-pad"><div class="panel" style="padding:0;overflow:hidden"><div id="health"></div></div><div class="hgrid" id="health2"></div></div></section>
-<style>.hgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;margin-top:22px}.hgrid .panel h3{margin:0 0 10px}.hgrid .htab td{padding:8px 4px}.hgrid .htab td:last-child{color:var(--ink);font-size:14px}
+<style>.hgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px;margin-top:22px}.hgrid .panel h3{margin:0 0 10px}.hgrid .htab td{padding:8px 4px}.hgrid .htab td:last-child{color:var(--ink);font-size:14px}
 .htab{width:100%;border-collapse:collapse;font-size:14px}.htab th{text-align:left;background:var(--surface-3);color:var(--ink-2);font-weight:600;padding:9px 14px;border-bottom:1px solid var(--border-strong)}.htab td{padding:11px 14px;border-bottom:1px solid var(--rule);vertical-align:top;color:var(--ink)}.htab td:last-child{color:var(--ink-3);font-size:13px}.hdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;background:var(--warn)}.hdot.ok{background:var(--good)}.hdot.bad{background:var(--bad)}
 @media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{border:0;padding:3px 14px}}</style>
 <section class="page" id="pg-help"><div class="pg-pad"><div class="help" id="help"></div></div></section>
@@ -622,6 +622,7 @@ body.railmini .hq .mast-right .theme-btn span{display:none}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .sec .plist{display:grid;gap:6px;margin:0;padding:0;list-style:none}
 .plist li{background:var(--surface-2);border:1px solid var(--border);border-radius:5px;padding:7px 10px;font-size:14px;line-height:1.45}
+.plist li.pnote{background:none;border-style:dashed;color:var(--ink-2);font-style:italic}
 .plist .pdesc{display:block;color:var(--ink-2);font-size:13.5px;margin-top:3px}
 .plist a{font-weight:500}
 .where{display:grid;gap:6px}
