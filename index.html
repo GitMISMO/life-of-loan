@@ -6,7 +6,7 @@
 <title>Life of Loan | MISMO</title>
 <meta name="robots" content="noindex">
 <!-- Page safety list: the only places this page may load code from or send data to. build.py fills in the inline scripts' fingerprints. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-nkjmmAuN6A5j7gX+8DGRZxjb7N1rYlCASX/5RII1Uk4=' 'sha256-VyGktRwkT6j2peV+s3dn/PARS2FhkusI6whfx2l9Kmk='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://resources.mismo.org; connect-src 'self' https://rgvdi67cg27o5kcmiytcqbqnrm0hmztx.lambda-url.us-east-1.on.aws; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-eV9FhvfEWhDdcr37dZFYZXJndnfJGnpTWQFaSB3pyEU=' 'sha256-VyGktRwkT6j2peV+s3dn/PARS2FhkusI6whfx2l9Kmk='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://resources.mismo.org; connect-src 'self' https://rgvdi67cg27o5kcmiytcqbqnrm0hmztx.lambda-url.us-east-1.on.aws; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="description" content="MISMO's Life of Loan: every stage, diagram and step of a mortgage, with its standards.">
 <meta name="theme-color" content="#2477b8">
 <link rel="icon" type="image/png" sizes="48x48" href="https://resources.mismo.org/assets/favicon-48x48.png">
@@ -22,7 +22,7 @@
 <script>
 (function(){ try { var t = localStorage.getItem('mismo.portal.theme'); if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t); } catch (e) {} })();
 window.MP_PREVIEW = location.hostname !== 'resources.mismo.org' || /[?&]preview=1\b/.test(location.search);
-window.MP_BUILD = '2026-12-12 18:11 UTC · cfe750e3';
+window.MP_BUILD = '2026-12-12 18:21 UTC · a1b495ad';
 if (window.MP_PREVIEW) document.documentElement.removeAttribute('data-rs-gate');
 </script>
 <script>if (!window.MP_PREVIEW) document.write('<script src="/assets/session.js"><\/script>');</script>
@@ -405,13 +405,26 @@ body.railmini .hq .mast-right .theme-btn span{display:none}
 .ride .btn{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.3);color:#fff}.ride .btn:hover{background:rgba(255,255,255,.2)}
 .ride .btn.pri{background:var(--sky);border-color:var(--sky);color:var(--navy-deep)}
 .ride .prog{grid-column:1/-1;height:4px;background:rgba(255,255,255,.12);border-radius:2px;overflow:hidden}.ride .prog i{display:block;height:100%;background:var(--sky);width:0;transition:width .4s}
-.ice-wrap{overflow-x:auto;border-radius:8px;border:1px solid var(--border);background:var(--surface)}
-#ice{position:relative;height:620px;min-width:980px}
-.ic{position:absolute;border:1px solid var(--surface);border-radius:3px;overflow:hidden;cursor:pointer;padding:4px 8px;font-size:12.5px;line-height:1.2}
-.ic:hover{filter:brightness(1.08);z-index:2;outline:2px solid var(--sky)}
-.ic b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis}.ic i{font-style:normal;opacity:.8;font-size:11.5px}
-.ic.solid{color:#fff}.ic.tint{color:var(--ink)}
-.ice-cols{display:grid;min-width:980px;font-size:11.5px;color:var(--ink-3);padding:6px 0 0}
+.band{padding:24px 28px 8px}
+.dirlegend{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.dirlegend button{display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:13px;color:var(--ink);background:var(--surface);border:1px solid var(--border);border-radius:5px;padding:5px 10px;cursor:pointer}
+.dirlegend button i{width:10px;height:10px;border-radius:2px}
+.dirlegend button[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.dir{column-width:330px;column-gap:14px}
+.dcard{break-inside:avoid;background:var(--surface);border:1px solid var(--border);border-top:4px solid var(--c);border-radius:8px;margin:0 0 14px;overflow:hidden}
+.dcard[hidden]{display:none}
+.dhead{display:block;width:100%;text-align:left;font:inherit;background:none;border:0;padding:12px 14px 10px;cursor:pointer;color:var(--ink)}
+.dhead small{display:block;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);font-weight:600}
+.dhead b{display:block;font-size:16.5px;font-weight:600;line-height:1.3;margin-top:3px}
+.dhead span{display:block;font-size:13px;color:var(--ink-2);margin-top:3px}
+.dhead:hover b{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.drows{list-style:none;margin:0;padding:0 0 6px;border-top:1px solid var(--rule)}
+.drow{display:grid;grid-template-columns:minmax(0,1fr) 64px 34px;align-items:center;gap:8px;width:100%;text-align:left;font:inherit;background:none;border:0;padding:6px 14px 6px calc(14px + var(--d)*16px);cursor:pointer;color:var(--ink);font-size:14px;line-height:1.3}
+.drow:hover{background:var(--sky-wash)}.drow:hover .dn{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.drow .dn{display:flex;gap:6px;align-items:baseline}.drow .dn::before{content:"";flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:var(--c);transform:translateY(-1px)}
+.drow[style*="--d:2"] .dn::before,.drow[style*="--d:3"] .dn::before,.drow[style*="--d:4"] .dn::before{background:none;border:1.5px solid var(--c)}
+.drow .bar{height:6px;border-radius:2px;background:var(--rule);overflow:hidden}.drow .bar i{display:block;height:100%;background:var(--c)}
+.drow .n{font-size:12.5px;color:var(--ink-3);text-align:right;font-variant-numeric:tabular-nums}
 </style>
   <div class="mapband">
     <div class="maptool">
@@ -428,8 +441,9 @@ body.railmini .hq .mast-right .theme-btn span{display:none}
     <div class="ride" id="ride"></div>
   </div>
   <div class="band" style="padding-bottom:30px">
-    <div class="band-h"><h2>Every Diagram at a Glance</h2><p>Each block is a process diagram, sized by the steps inside it. Click one to open it.</p></div>
-    <div class="ice-wrap"><div class="ice-cols" id="ice-cols"></div><div id="ice"></div></div>
+    <div class="band-h"><h2>Every Diagram at a Glance</h2><p>Every process diagram, grouped by stage. Each card is a process; the rows under it are the diagrams inside it. Click any name to open that diagram.</p></div>
+    <div class="dirlegend" id="dirleg"></div>
+    <div class="dir" id="ice"></div>
   </div>
 </section>
 
@@ -632,7 +646,7 @@ body.railmini .hq .mast-right .theme-btn span{display:none}
 <aside class="rr" id="rr" aria-hidden="true"><div class="rr-h" id="rr-h"></div><div class="rr-b" id="rr-b"></div></aside>
 <div class="savebar" id="savebar"><span id="sb-t"></span><button class="btn" type="button" id="sb-undo">Undo</button><button class="btn pri" type="button" id="sb-save">Save</button></div>
 
-<script src="lol.js?v=cfe750e3"></script>
-<script src="rail.js?v=cfe750e3"></script>
+<script src="lol.js?v=a1b495ad"></script>
+<script src="rail.js?v=a1b495ad"></script>
 </body>
 </html>

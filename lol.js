@@ -397,17 +397,18 @@ function openStationEdit(s){const m=MP();rrHead(HEX[s.c],'Transit Map Station',s
 $('#m-add').onclick=()=>{const m=MP();snapU();const id='st'+Date.now().toString(36);const s={id,label:'New Station',x:700,y:300,pos:'b',c:'orig'};m.stations.push(s);m.lines.push({c:'orig',cls:'thin',via:[[640,300],id]});touchM();renderMap();openStationEdit(s)};
 
 /* ---------------- the loan at a glance ---------------- */
-function renderIce(){const box=$('#ice');if(!box)return;const W=Math.max(box.clientWidth,980),H=620,cols=7,cw=W/cols,rects=[];
-  function lay(k,depth,y,h,c,seen){rects.push({k,depth,y,h,c});const p=P(k);if(!p)return;const s2=new Set(seen).add(k);const tot=weight(k,new Set([...seen]));let yy=y,own=0;
-    for(const n of p.nodes){if(!isAct(n))continue;if(n.to&&P(n.to)&&!s2.has(n.to)){const w=weight(n.to,s2),hh=h*w/tot;if(depth+1<cols)lay(n.to,depth+1,yy,hh,c,s2);yy+=hh}else own++}
-    if(own&&depth+1<cols)rects.push({k,depth:depth+1,y:yy,h:h*own/tot,c,own})}
-  const top=(M.meta.stages||[]).filter(s=>s.id&&P(s.id)),tw=top.reduce((a,s)=>a+weight(s.id),0)||1;let y=0;top.forEach(s=>{const h=H*weight(s.id)/tw;lay(s.id,0,y,h,s.c,new Set([M.meta.root]));y+=h});
-  const mix=[100,78,58,44,34,26,18];
-  box.innerHTML=rects.map(r=>{const c=HEX[r.c],m=r.own?14:mix[r.depth],solid=m>=58&&!LITE.has(c);const lab=r.own?`${r.own} ${r.own===1?'step':'steps'}`:P(r.k).name,sub=r.own?'':`${weight(r.k)} steps`;
-    return `<div class="ic ${solid?'solid':'tint'}" data-k="${esc(r.k)}" title="${esc(r.own?P(r.k).name+': '+lab:P(r.k).name+' · '+sub)}" style="left:${(r.depth*cw).toFixed(1)}px;top:${r.y.toFixed(1)}px;width:${cw.toFixed(1)}px;height:${Math.max(r.h,1).toFixed(1)}px;background:color-mix(in srgb,${c} ${m}%,var(--surface))">${r.h>21?`<b style="white-space:${r.h>44?'normal':'nowrap'}">${esc(lab)}</b>`:''}${r.h>48&&sub?`<i>${esc(sub)}</i>`:''}</div>`}).join('');
-  box.style.minWidth=W+'px';$('#ice-cols').style.gridTemplateColumns=`repeat(${cols},minmax(0,1fr))`;$('#ice-cols').innerHTML=['Stage','Process','Sub-Process','Level 3','Level 4','Level 5','Level 6'].map(t=>`<span style="padding-left:8px">${t}</span>`).join('');
-  $$('#ice .ic').forEach(e=>e.onclick=()=>{navPath=PA[e.dataset.k]||[M.meta.root,e.dataset.k];openProc(e.dataset.k)})}
-let rT;addEventListener('resize',()=>{clearTimeout(rT);rT=setTimeout(()=>{if(ready&&$('#pg-journey').classList.contains('on'))renderIce()},150)});
+let DIRF='';
+function renderIce(){const box=$('#ice');if(!box||!M.meta)return;const root=M.meta.root,kids={};Object.keys(PA).forEach(k=>{const p=PA[k];if(p.length>1){const par=p[p.length-2];(kids[par]=kids[par]||[]).push(k)}});
+  const S=(M.meta.stages||[]).filter(s=>s.id&&P(s.id));const cards=[];
+  S.forEach(st=>{const ch=(kids[st.id]||[]).slice().sort((a,b)=>weight(b)-weight(a));if(!ch.length)cards.push({k:st.id,st,top:1});else ch.forEach(k=>cards.push({k,st}))});
+  const maxW=Math.max(1,...cards.map(c=>weight(c.k)));
+  const rows=(k,d,out)=>{(kids[k]||[]).slice().sort((a,b)=>weight(b)-weight(a)).forEach(c=>{out.push({k:c,d});rows(c,d+1,out)});return out};
+  box.innerHTML=cards.map(c=>{const col=HEX[c.st.c],w=weight(c.k),r=rows(c.k,1,[]),nd=r.length;
+    return `<div class="dcard" data-c="${c.st.c}" style="--c:${col}"><button class="dhead" type="button" data-k="${esc(c.k)}"><small>${esc(c.st.short||c.st.name)}${c.top?'':' · process'}</small><b>${esc(P(c.k).name)}</b><span>${w} ${w===1?'step':'steps'}${nd?` · ${nd} ${nd===1?'diagram':'diagrams'} inside`:''}</span></button>${nd?`<ul class="drows">${r.map(x=>{const ww=weight(x.k);return `<li><button class="drow" type="button" data-k="${esc(x.k)}" style="--d:${Math.min(x.d,4)}"><span class="dn">${esc(P(x.k).name)}</span><span class="bar"><i style="width:${Math.max(4,Math.round(ww/maxW*100))}%"></i></span><span class="n">${ww}</span></button></li>`}).join('')}</ul>`:''}</div>`}).join('');
+  $('#dirleg').innerHTML=`<button type="button" data-f="" aria-pressed="${!DIRF}">All Stages</button>`+S.map(s=>`<button type="button" data-f="${s.c}" aria-pressed="${DIRF===s.c}"><i style="background:${HEX[s.c]}"></i>${esc(s.short||s.name)}</button>`).join('');
+  $$('#dirleg button').forEach(b=>b.onclick=()=>{DIRF=b.dataset.f;renderIce()});
+  if(DIRF)$$('#ice .dcard').forEach(c=>c.hidden=c.dataset.c!==DIRF);
+  $$('#ice [data-k]').forEach(e=>e.onclick=()=>{navPath=PA[e.dataset.k]||[root,e.dataset.k];openProc(e.dataset.k)})}
 
 /* ---------------- tree ---------------- */
 function renderTree(){let h='';const root=M.meta.root;const kidsOf=k=>{const out=[];for(const n of P(k).nodes)if(n.to&&P(n.to)&&PA[n.to]&&PA[n.to].length===PA[k].length+1&&PA[n.to][PA[k].length-1]===k&&!out.includes(n.to))out.push(n.to);return out};
