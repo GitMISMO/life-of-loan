@@ -5,6 +5,7 @@
 - Every Stage, Every Workgroup: ribbons join each stage to the workgroups that write its standards.
 - The Journey map glows at night, with traffic flowing along every line.
 - Every Diagram at a Glance on The Journey is now a directory of cards: every process with every diagram inside it named, its steps shown, and a stage filter.
+- Steps show their definition from the published model; MISMO product descriptions show in full; older http links open over https.
 - Constellation in the Process Explorer: all 55 diagrams around the whole; hover to trace, double-click to fly in.
 
 ## Dec 12, 2026

@@ -53,6 +53,7 @@ function fromImport(raw){
 let SV={meta:null,procs:{},docs:{},sha:null,dsha:null},HIST=[],M={meta:null,procs:{},docs:{}};
 let DP=new Set(),DD=new Set(),DMt=false,UNDO=[],editing=false,ready=false;
 const P=id=>M.procs[id];const docOf=n=>n?M.docs[n]:null;
+const hasWU=d=>!!d&&((d.s||[]).some(s=>s.k!=='def'&&(s.b||[]).length)||(d.wg||[]).length>0||(d.p||[]).length>0);const isWU=n=>hasWU(docOf(n));
 function rebuild(){const m={meta:DMt?M.meta:SV.meta,procs:{...SV.procs},docs:{...SV.docs}};DP.forEach(id=>{if(M.procs[id])m.procs[id]=M.procs[id];else delete m.procs[id]});DD.forEach(n=>{if(M.docs[n])m.docs[n]=M.docs[n];else delete m.docs[n]});M=m;index()}
 let PA={},STG={},BYNAME={};
 function index(){PA={};STG={};BYNAME={};if(!M.meta)return;const root=M.meta.root;Object.values(M.procs).forEach(p=>BYNAME[p.name]=p.id);
@@ -67,7 +68,7 @@ function weight(k,seen=new Set()){const ck=k;if(!seen.size&&wCache.has(ck))retur
 function descNames(k,seen=new Set()){const p=P(k),out=new Set();if(!p||seen.has(k))return out;seen.add(k);for(const n of p.nodes){if(!isAct(n))continue;if(n.to&&P(n.to))descNames(n.to,seen).forEach(x=>out.add(x));else if(n.n)out.add(n.n)}return out}
 function allSteps(){const out=[];for(const k in M.procs){if(!PA[k])continue;M.procs[k].nodes.forEach(n=>{if(isAct(n)&&n.n)out.push({proc:k,id:n.id,name:n.n,t:n.t,to:n.to})})}return out}
 function idx(){const wg={},pr={};for(const s of allSteps()){const d=docOf(s.name);if(!d)continue;(d.wg||[]).forEach(w=>{(wg[w.t]=wg[w.t]||{h:w.h,list:[]}).list.push(s);if(w.h&&!wg[w.t].h)wg[w.t].h=w.h});(d.p||[]).forEach(p=>{(pr[p.t]=pr[p.t]||{h:p.h,list:[]}).list.push(s)})}return {wg,pr}}
-function guidedCount(names){return names.filter(n=>docOf(n)).length}
+function guidedCount(names){return names.filter(isWU).length}
 
 /* ---------------- storage: the save relay, GitMISMO/life-of-loan-data ---------------- */
 const RELAY_URL='https://rgvdi67cg27o5kcmiytcqbqnrm0hmztx.lambda-url.us-east-1.on.aws',PROJECT='life-of-loan',TOOL='Life of Loan';
@@ -152,7 +153,8 @@ $('#sb-save').onclick=save;$('#sb-undo').onclick=doUndo;
 addEventListener('beforeunload',e=>{if(dirtyN()&&!PREVIEW){e.preventDefault();e.returnValue=''}});
 
 /* ---------------- write-ups: text <-> blocks ---------------- */
-function linkify(x,links){let h=esc(x);(links||[]).forEach(l=>{if(!/^https:\/\//.test(l.h))return;const t=esc(l.t.replace(/[,.]$/,''));const a=`<a href="${esc(l.h)}" target="_blank" rel="noopener">${t}</a>`;if(t&&h.includes(t))h=h.replace(t,a);else h+=` (${a.replace(t,'link')})`});return h}
+const https=h=>String(h||'').replace(/^http:\/\//i,'https://');
+function linkify(x,links){let h=esc(x);(links||[]).forEach(l=>{l={...l,h:https(l.h)};if(!/^https:\/\//.test(l.h))return;const t=esc(l.t.replace(/[,.]$/,''));const a=`<a href="${esc(l.h)}" target="_blank" rel="noopener">${t}</a>`;if(t&&h.includes(t))h=h.replace(t,a);else h+=` (${a.replace(t,'link')})`});return h}
 function blocksHTML(bs){let h='',inL=0,inO=0,inL2=0;const close=()=>{if(inL2){h+='</ul></li>';inL2=0}if(inL){h+='</ul>';inL=0}if(inO){h+='</ol>';inO=0}};
   for(const b of bs||[]){if(b.k==='li'){if(inO)close();if((b.l||1)>1){if(!inL){h+='<ul>';inL=1}if(!inL2){h+='<li style="list-style:none"><ul>';inL2=1}}else{if(inL2){h+='</ul></li>';inL2=0}if(!inL){h+='<ul>';inL=1}}h+=`<li>${linkify(b.x,b.a)}</li>`}
     else if(b.k==='ol'){if(inL)close();if(!inO){h+='<ol>';inO=1}h+=`<li>${linkify(b.x,b.a)}</li>`}
@@ -164,7 +166,7 @@ function firstSentence(d){if(!d)return'';const ov=(d.s||[]).find(s=>s.k==='ov')|
 
 /* ---------------- render everything ---------------- */
 function count(el,to){if(RM){el.textContent=to;return}let t0=null;const f=t=>{t0=t0||t;const p=Math.min(1,(t-t0)/1100);el.textContent=Math.round(to*(1-Math.pow(1-p,3))).toLocaleString();if(p<1)requestAnimationFrame(f)};requestAnimationFrame(f)}
-function stats(){const st=allSteps(),I=idx();return {stages:(M.meta.stages||[]).length,procs:Object.keys(M.procs).filter(k=>PA[k]).length,steps:st.length,guided:st.filter(s=>docOf(s.name)).length,wg:Object.keys(I.wg).length,pr:Object.keys(I.pr).length}}
+function stats(){const st=allSteps(),I=idx();return {stages:(M.meta.stages||[]).length,procs:Object.keys(M.procs).filter(k=>PA[k]).length,steps:st.length,guided:st.filter(s=>isWU(s.name)).length,wg:Object.keys(I.wg).length,pr:Object.keys(I.pr).length}}
 function renderAll(){if(!M.meta)return;renderStart();renderHealth();renderMap();renderStory();renderIce();renderTree();renderWG();renderPR();renderChanges();renderHelp()}
 function start(){ready=true;$('#loader').classList.add('done');$$('[data-edit]').forEach(b=>b.hidden=!canEdit());$('#imp-panel').hidden=!canEdit();renderAll();route();if(dirtyN())updSave()}
 
@@ -292,7 +294,7 @@ function lineD(l){if(l.d)return l.d;if(l.circle){const [cx,cy,r]=l.circle;return
 function stRef(s){if(!s.ref)return null;if(s.ref.p)return {proc:s.ref.p};if(s.ref.s)return {step:s.ref.s};return null}
 function stNames(s){const r=stRef(s);if(!r)return new Set();if(r.proc)return descNames(r.proc);const p=P(r.step[0]);const n=p&&p.nodes.find(n=>n.id===r.step[1]);return new Set(n?[n.n]:[])}
 function stAgg(s){const names=[...stNames(s)],wg=new Set(),pr=new Set();let g=0;const r=stRef(s);const extra=r&&r.proc?[P(r.proc)&&P(r.proc).name]:[];
-  names.concat(extra).forEach((n,i)=>{const d=docOf(n);if(!d)return;if(i<names.length)g++;(d.wg||[]).forEach(w=>wg.add(w.t));(d.p||[]).forEach(p=>pr.add(p.t))});
+  names.concat(extra).forEach((n,i)=>{const d=docOf(n);if(!d)return;if(i<names.length&&hasWU(d))g++;(d.wg||[]).forEach(w=>wg.add(w.t));(d.p||[]).forEach(p=>pr.add(p.t))});
   return {names,guided:g,wg:[...wg].sort((a,b)=>a.localeCompare(b)),pr:[...pr].sort((a,b)=>a.localeCompare(b))}}
 function wrap(t,max){const w=String(t||'').split(/\s+/),L=[];let l='';for(const x of w){if((l+' '+x).trim().length>max&&l){L.push(l);l=x}else l=(l+' '+x).trim()}if(l)L.push(l);return L}
 function stationSVG(s){const r0=stRef(s);const w=r0&&r0.proc&&P(r0.proc)?weight(r0.proc):1;const r=s.kind==='hub'?17:s.kind==='term'?13:s.small?7:Math.min(15,8+Math.sqrt(w)*1.1);s._r=r;
@@ -544,9 +546,10 @@ function rrHead(color,small,title,btns){const h=$('#rr-h');h.style.background=`l
   $('#rr-wide').onclick=()=>{RR.classList.toggle('wide');rrHead(color,small,title,btns);rewireHead()};$('#rr-close').onclick=()=>{closeRR();sel=null;selE=null;markSel();showHandles()}}
 function placesOf(name){const out=[];for(const k in M.procs){if(!PA[k])continue;M.procs[k].nodes.forEach(n=>{if(n.n===name&&isAct(n))out.push({k,id:n.id})})}return out}
 function docHTML(d,L,R){const sec=(t,h)=>`<div class="sec">${t}${h}</div>`;
-  (d.s||[]).forEach(s=>{const target=s.k==='ov'||s.k==='how'||s.k==='mb'||s.k==='other'||s.k==='more'||s.k==='hist'?L:R;target.push(sec(`<h3>${esc({ov:'Overview',how:'What Happens',mb:'MISMO-Based Products',hist:'Historical MISMO Products',more:'More Information'}[s.k]||s.t||'More')}</h3>${s.t&&!/^MISMO[- ]Based|^What happens during this process\??$|^Historical/i.test(s.t)&&s.k!=='other'?`<h4>${esc(s.t.replace(/^Overview:?\s*/i,''))}</h4>`:''}`,blocksHTML(s.b)))});
-  R.unshift(sec('<h3>MISMO Products</h3>',(d.p||[]).length?`<ul class="plist">${d.p.map(x=>`<li>${x.h&&/^https:/.test(x.h)?`<a href="${esc(x.h)}" target="_blank" rel="noopener">${esc(x.t)}</a>`:esc(x.t)}</li>`).join('')}</ul>`:'<p class="none">None listed.</p>'));
-  R.unshift(sec('<h3>MISMO Workgroups</h3>',((d.wg||[]).length?`<div class="chips">${d.wg.map(w=>`<button class="tag" type="button" data-wg="${esc(w.t)}">${esc(w.t)}</button>`).join('')}</div>`:'<p class="none">None listed.</p>')+(d.wgNote?`<p style="margin-top:10px;color:var(--ink-2);font-size:14px">${esc(d.wgNote)}</p>`:'')+((d.wg||[]).some(w=>w.h)?`<p style="margin-top:8px;font-size:13.5px">${d.wg.filter(w=>w.h&&/^https:/.test(w.h)).map(w=>`<a href="${esc(w.h)}" target="_blank" rel="noopener">${esc(w.t)} page&nbsp;↗</a>`).join(' · ')}</p>`:'')))}
+  (d.s||[]).forEach(s=>{if(!(s.b||[]).length)return;const target=s.k==='def'||s.k==='ov'||s.k==='how'||s.k==='mb'||s.k==='other'||s.k==='more'||s.k==='hist'?L:R;target.push(sec(`<h3>${esc({def:'Definition',ov:'Overview',how:'What Happens',mb:'MISMO-Based Products',hist:'Historical MISMO Products',more:'More Information'}[s.k]||s.t||'More')}</h3>${s.t&&s.k!=='def'&&!/^MISMO[- ]Based|^What happens during this process\??$|^Historical/i.test(s.t)&&s.k!=='other'?`<h4>${esc(s.t.replace(/^Overview:?\s*/i,''))}</h4>`:''}`,blocksHTML(s.b)))});
+  if(!hasWU(d)){L.push(sec('<h3>MISMO Write-Up</h3>','<p class="none">No MISMO write-up for this step yet; the definition above is from the published model.</p>'));return}
+  R.unshift(sec('<h3>MISMO Products</h3>',(d.p||[]).length?`<ul class="plist">${d.p.map(x=>`<li>${https(x.h)&&/^https:/.test(https(x.h))?`<a href="${esc(https(x.h))}" target="_blank" rel="noopener">${esc(x.t)}</a>`:esc(x.t)}${x.d?`<span class="pdesc">${esc(x.d.startsWith(x.t)?x.d.slice(x.t.length).replace(/^\s*[-–:]\s*/,''):x.d)}</span>`:''}</li>`).join('')}</ul>`:'<p class="none">None listed.</p>'));
+  R.unshift(sec('<h3>MISMO Workgroups</h3>',((d.wg||[]).length?`<div class="chips">${d.wg.map(w=>`<button class="tag" type="button" data-wg="${esc(w.t)}">${esc(w.t)}</button>`).join('')}</div>`:'<p class="none">None listed.</p>')+(d.wgNote?`<p style="margin-top:10px;color:var(--ink-2);font-size:14px">${esc(d.wgNote)}</p>`:'')+((d.wg||[]).some(w=>w.h)?`<p style="margin-top:8px;font-size:13.5px">${d.wg.filter(w=>w.h&&/^https?:/.test(w.h)).map(w=>`<a href="${esc(https(w.h))}" target="_blank" rel="noopener">${esc(w.t)} page&nbsp;↗</a>`).join(' · ')}</p>`:'')))}
 function showStep(s,focus){
   const p=P(s.proc),n=p&&p.nodes.find(x=>x.id===s.v),d=docOf(s.name),drill=s.to&&P(s.to);
   const kind=isAct({t:s.t,exp:0})?(drill?'Step That Opens a Diagram':'Step'):nodeKind(s.t);
@@ -572,7 +575,7 @@ function showProcSummary(k,about){const p=P(k);if(!p)return;const names=[...desc
     $('#p-ad').onchange=e=>{snapU();p.adhoc=e.target.checked?1:0;touchP(k)};$('#p-dr').onchange=e=>{snapU();p.draft=e.target.checked?1:0;touchP(k)};wireDocEditor(p.name);return}
   const L=[],R=[];if(d.s&&d.s.length)docHTML(d,L,R);else{L.push(`<div class="sec"><h3>Overview</h3><p>${esc(p.name)} holds ${names.length} ${names.length===1?'step':'steps'}${acts.some(n=>n.to&&P(n.to))?' across its own diagram and the diagrams inside it':''}; ${guidedCount(names)} of them have MISMO write-ups.</p></div>`);
     R.push(`<div class="sec"><h3>MISMO Workgroups (${wg.size})</h3>${wg.size?`<div class="chips">${[...wg].sort().map(w=>`<button class="tag" type="button" data-wg="${esc(w)}">${esc(w)}</button>`).join('')}</div>`:'<p class="none">None listed for these steps yet.</p>'}</div><div class="sec"><h3>MISMO Products (${pr.size})</h3>${pr.size?`<ul class="plist">${[...pr].sort().map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'<p class="none">None listed for these steps yet.</p>'}</div>`)}
-  L.push(`<div class="sec"><h3>Steps in This Diagram (${acts.length})</h3><div class="wglist">${acts.map(n=>`<button type="button" data-i="${esc(n.id)}" style="border-left-color:${colOf(k)}"><b>${esc(n.n)}</b><span>${n.to&&P(n.to)?'Opens a diagram':docOf(n.n)?'MISMO write-up':''}</span></button>`).join('')}</div></div>`);
+  L.push(`<div class="sec"><h3>Steps in This Diagram (${acts.length})</h3><div class="wglist">${acts.map(n=>`<button type="button" data-i="${esc(n.id)}" style="border-left-color:${colOf(k)}"><b>${esc(n.n)}</b><span>${n.to&&P(n.to)?'Opens a diagram':isWU(n.n)?'MISMO write-up':docOf(n.n)?'Definition':''}</span></button>`).join('')}</div></div>`);
   EC=null;$('#rr-b').innerHTML=`<div class="col">${L.join('')}</div><div class="col">${R.join('')}</div>`;openRR();
   $$('#rr-b .wglist button').forEach(b=>b.onclick=()=>{if(cur!==k||!$('#pg-explorer').classList.contains('on')){navPath=PA[k]||[M.meta.root,k];openProc(k)}setTimeout(()=>pick(b.dataset.i),80)});
   $$('#rr-b [data-wg]').forEach(x=>x.onclick=()=>openWG(x.dataset.wg))}
@@ -594,7 +597,7 @@ function docEditor(name){const d=docOf(name)||{s:[],wg:[],p:[]};const pl=placesO
   <div id="de-s">${(d.s||[]).map((s,i)=>secEd(s,i)).join('')}</div><button class="btn" type="button" id="de-add">Add a Section</button>
   <div class="fld" style="margin-top:14px"><span class="lab">MISMO Workgroups</span><div id="de-w">${(d.wg||[]).map(w=>pairRow('w',w)).join('')}</div><button class="btn" type="button" data-addr="w">Add a Workgroup</button></div>
   <div class="fld"><span class="lab">MISMO Products</span><div id="de-p">${(d.p||[]).map(x=>pairRow('p',x)).join('')}</div><button class="btn" type="button" data-addr="p">Add a Product</button></div></div>`}
-const KINDS=[['ov','Overview'],['how','What Happens'],['mb','MISMO-Based Products'],['other','Other']];
+const KINDS=[['def','Definition'],['ov','Overview'],['how','What Happens'],['mb','MISMO-Based Products'],['other','Other']];
 function secEd(s,i){return `<div class="secbox" data-si="${i}"><div class="lrow"><select data-sk aria-label="Section kind">${KINDS.map(k=>`<option value="${k[0]}" ${s.k===k[0]?'selected':''}>${k[1]}</option>`).join('')}</select><button class="xbtn" type="button" data-sx aria-label="Remove section">×</button></div><div class="fld"><label>Heading</label><input data-st value="${esc(s.t||'')}"></div><div class="fld"><label>Text</label><textarea data-sb>${esc(blocksText(s.b))}</textarea></div></div>`}
 const pairRow=(k,v)=>`<div class="lrow" data-r="${k}"><input data-rt value="${esc(v.t||'')}" placeholder="${k==='w'?'Workgroup name':'Product name'}" aria-label="Name"${k==='w'?' list="wg-dl"':''}><input data-rh value="${esc(v.h||'')}" placeholder="https:// link (optional)" aria-label="Link"><button class="xbtn" type="button" data-rx aria-label="Remove">×</button></div>`;
 function wireDocEditor(name){let dl=$('#wg-dl');if(!dl){dl=document.createElement('datalist');dl.id='wg-dl';document.body.appendChild(dl)}dl.innerHTML=Object.keys(idx().wg).sort().map(w=>`<option value="${esc(w)}">`).join('');
