@@ -153,6 +153,17 @@ const server = http.createServer((req, res) => {
     expect(/made-up step/.test(await page.textContent('#rr-b')), 'write-ups did not load from data/docs.json');
     expect(!errs.length, errs.join('\n')); await ctx.close();
   });
+  await check('The story, the standards web and the constellation draw', async () => {
+    const s = await open('index.html'), p = s.page;
+    expect(await p.locator('#chapters .chap').count() >= 3, 'the story chapters did not draw');
+    expect(await p.locator('#smap .sg').count() > 5, 'the story map did not draw');
+    expect(await p.locator('#web .rb').count() >= 1, 'the standards web did not draw');
+    await p.click('nav button[data-hq="explorer"]'); await p.waitForTimeout(500); await p.click('#b-gal'); await p.waitForTimeout(600);
+    expect(await p.locator('#gsvg .gnode').count() >= 5, 'the constellation did not draw');
+    await p.dblclick('#gsvg .gnode[data-k="orig"] .gc', { force: true }); await p.waitForTimeout(900);
+    expect(await p.isHidden('#galaxy') && (await p.textContent('#crumbs')).includes('Origination'), 'double-clicking a diagram in the constellation did not open it');
+    expect(!s.errs.length, s.errs.join('\n')); await s.close();
+  });
   await check('The transit map draws and Follow a Loan moves', async () => {
     const s = await open('index.html#journey'), p = s.page; await p.waitForTimeout(500);
     expect(await p.locator('#msvg .stn').count() > 30, 'the map stations did not draw');

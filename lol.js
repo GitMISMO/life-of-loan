@@ -165,24 +165,108 @@ function firstSentence(d){if(!d)return'';const ov=(d.s||[]).find(s=>s.k==='ov')|
 /* ---------------- render everything ---------------- */
 function count(el,to){if(RM){el.textContent=to;return}let t0=null;const f=t=>{t0=t0||t;const p=Math.min(1,(t-t0)/1100);el.textContent=Math.round(to*(1-Math.pow(1-p,3))).toLocaleString();if(p<1)requestAnimationFrame(f)};requestAnimationFrame(f)}
 function stats(){const st=allSteps(),I=idx();return {stages:(M.meta.stages||[]).length,procs:Object.keys(M.procs).filter(k=>PA[k]).length,steps:st.length,guided:st.filter(s=>docOf(s.name)).length,wg:Object.keys(I.wg).length,pr:Object.keys(I.pr).length}}
-function renderAll(){if(!M.meta)return;renderStart();renderHealth();renderMap();renderIce();renderTree();renderWG();renderPR();renderChanges();renderHelp()}
+function renderAll(){if(!M.meta)return;renderStart();renderHealth();renderMap();renderStory();renderIce();renderTree();renderWG();renderPR();renderChanges();renderHelp()}
 function start(){ready=true;$('#loader').classList.add('done');$$('[data-edit]').forEach(b=>b.hidden=!canEdit());$('#imp-panel').hidden=!canEdit();renderAll();route();if(dirtyN())updSave()}
 
 /* Start Here */
 function renderStart(){
-  const s=stats();const F=[[s.stages,'Stages','journey'],[s.procs,'Process Diagrams','explorer'],[s.steps,'Steps','explorer'],[s.guided,'Steps With Write-Ups','products'],[s.wg,'Workgroups','workgroups'],[s.pr,'MISMO Products','products']];
-  $('#figs').innerHTML=F.map(f=>`<button class="fig" type="button" data-go="${f[2]}"><b data-n="${f[0]}">0</b><span>${esc(f[1])}</span></button>`).join('');
+  const s=stats();const F=[[s.stages,'Stages','journey','#74bfeb'],[s.procs,'Process Diagrams','explorer','#4aa3e8'],[s.steps,'Steps','explorer','#8a96f0'],[s.guided,'Steps With Write-Ups','products','#3fc0d6'],[s.wg,'Workgroups','workgroups','#a9d8f3'],[s.pr,'MISMO Products','products','#d6ebf8']];
+  $('#figs').innerHTML=F.map(f=>`<button class="fig" type="button" data-go="${f[2]}" style="--c:${f[3]}"><b data-n="${f[0]}">0</b><span>${esc(f[1])}</span></button>`).join('');
   $$('#figs b').forEach(b=>count(b,+b.dataset.n));$$('#figs .fig').forEach(b=>b.onclick=()=>go(b.dataset.go));
-  $('#intro').innerHTML=editing?`<textarea id="intro-t" style="width:100%;min-height:90px;font:inherit;font-size:16px;border-radius:6px;padding:8px 10px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.08);color:#fff">${esc(M.meta.intro)}</textarea>`:esc(M.meta.intro);
+  $('#intro').innerHTML=editing?`<textarea id="intro-t" style="width:100%;min-height:110px;font:inherit;font-size:16px;border-radius:6px;padding:8px 10px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.08);color:#fff">${esc(M.meta.intro)}</textarea>`:esc(M.meta.intro);
   const it=$('#intro-t');if(it)it.oninput=()=>{if(!DMt||!it.dataset.s){snapU();it.dataset.s=1}M.meta.intro=it.value;touchM()};
-  $('#stages').innerHTML=(M.meta.stages||[]).map((st,i)=>{const w=st.id&&P(st.id)?weight(st.id):0,names=st.id?[...descNames(st.id)]:[],dg=st.id?countProcs(st.id):0;
-    return `<div class="stage"><div class="bar" style="background:${HEX[st.c]}"></div><div class="in"><h3>${esc(st.name)}${P(st.id)&&P(st.id).draft?' <span class="tag draft" style="font-size:11px;padding:1px 6px">Draft</span>':''}</h3>${editing?`<textarea data-si="${i}" aria-label="About ${esc(st.name)}">${esc(st.intro)}</textarea>`:`<p>${esc(st.intro)}</p>`}<div class="nums"><span><b>${dg}</b>${dg===1?'diagram':'diagrams'}</span><span><b>${w}</b>steps</span><span><b>${guidedCount(names)}</b>write-ups</span></div><button class="btn" type="button" data-st="${esc(st.id||'')}">Open ${esc(st.short)}&nbsp;→</button></div></div>`}).join('');
-  $$('#stages [data-st]').forEach(b=>b.onclick=()=>{if(b.dataset.st){navPath=[M.meta.root,b.dataset.st];openProc(b.dataset.st)}});
-  $$('#stages textarea').forEach(t=>t.oninput=()=>{if(!t.dataset.s){snapU();t.dataset.s=1}M.meta.stages[+t.dataset.si].intro=t.value;touchM()});
-  heroArt();
   const last=HIST[0];$('#glance').textContent=`${s.procs} process diagrams and ${s.steps} steps across ${s.stages} stages; ${s.guided} steps carry MISMO write-ups${last?`. Last changed ${new Date(last.at).toLocaleDateString('en-US',{month:'short',day:'numeric'})}${last.by?' by '+last.by:''}.`:'.'}`;
   $('#keys').innerHTML=KEYS.map(k=>`<div class="key"><svg viewBox="0 0 64 44" aria-hidden="true">${k[0]}</svg><span><b>${k[1]}</b>${k[2]}</span></div>`).join('');
+  if($('#mroute')&&$('#mroute').getAttribute('d'))renderStory();
 }
+/* ---------------- Start Here: the night map, the story and the standards web ---------------- */
+const DHEX={pre:'#74bfeb',orig:'#4aa3e8',sec:'#8a96f0',serv:'#d6ebf8',sup:'#3fc0d6'};
+const NUMW=['Zero','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten'];
+function nightMap(pfx,opts={}){const m=MP();let h=`<defs><filter id="${pfx}glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="8"/></filter><filter id="${pfx}soft" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="4"/></filter></defs>`;
+  m.lines.forEach((l,i)=>{const d=lineD(l),c=LC[l.c];h+=`<g class="lnw c-${l.c}"><path class="ln-glow" d="${d}" style="stroke:${c}" filter="url(#${pfx}glow)"/><path class="ln ${l.cls||''}" d="${d}" style="stroke:${c};animation-delay:${(i*.14).toFixed(2)}s"/>${l.cls==='dash'||RM?'':`<path class="ln-flow" d="${d}" style="animation-duration:${(1.8+((i*7)%10)/7).toFixed(2)}s"/>`}</g>`});
+  m.stations.forEach((s,i)=>{h+=`<g class="sg c-${s.c}${s.kind==='term'?' term':''}" data-id="${esc(s.id)}" style="animation-delay:${(1.4+i*.035).toFixed(2)}s">${stationSVG(s)}</g>`});
+  const rd=$('#mroute')&&$('#mroute').getAttribute('d');if(rd)h+=`<path id="${pfx}route" d="${rd}" fill="none" stroke="none"/>`;
+  return h}
+function cometSVG(pfx,anim){const L=RIDE.len||1;let h=`<g class="comet-g" id="${pfx}loan">`;
+  if(anim){const dur=Math.max(26,L/62).toFixed(1);
+    h+=`<circle r="18" fill="#74bfeb" opacity=".5" filter="url(#${pfx}soft)"><animateMotion dur="${dur}s" begin="0s" repeatCount="indefinite"><mpath href="#${pfx}route"/></animateMotion></circle>`;
+    for(let k=13;k>=0;k--)h+=`<circle r="${(7.5-k*.48).toFixed(2)}" fill="${k?'#a9d8f3':'#fff'}" opacity="${(1-k/14).toFixed(2)}"><animateMotion dur="${dur}s" begin="${(-k*.09).toFixed(2)}s" repeatCount="indefinite"><mpath href="#${pfx}route"/></animateMotion></circle>`}
+  else{h+=`<circle class="halo" r="22" fill="#74bfeb" opacity=".45" filter="url(#${pfx}soft)"><animate attributeName="r" values="18;28;18" dur="2.2s" repeatCount="indefinite"/></circle>`;for(let k=13;k>=1;k--)h+=`<circle class="tr" r="${(7.5-k*.48).toFixed(2)}" fill="#a9d8f3" opacity="${(1-k/14).toFixed(2)}"/>`;h+=`<circle class="hd" r="8.5" fill="#fff" stroke="#74bfeb" stroke-width="3"/>`}
+  return h+'</g>'}
+let STORY={i:-1,len:0,vb:[0,-60,1460,990],raf:0,vraf:0,io:null,key:''};
+function storyChapters(){const m=MP(),route=RIDE.route||[],ch=[{key:'all',c:'#74bfeb',kind:'intro',t:'The Whole Journey'}];
+  (M.meta.stages||[]).forEach((s,i)=>ch.push({key:s.c,c:DHEX[s.c]||'#74bfeb',kind:'stage',stage:s,n:i+1,t:'Stage '+(i+1)+' · '+(s.short||s.name)}));
+  const ends=m.stations.filter(s=>s.kind==='term'&&s.id!==route[0]);if(ends.length)ch.push({key:'ends',c:'#d6ebf8',kind:'ends',ends,t:'The End of the Line'});
+  return ch}
+function stopInfo(s){const r=stRef(s);let name=s.label,sum='';if(r&&r.proc&&P(r.proc)){name=P(r.proc).name;const d=docOf(name);sum=d?firstSentence(d):`${countProcs(r.proc)>1?countProcs(r.proc)+' diagrams · ':''}${weight(r.proc)} steps inside`}
+  else if(r&&r.step){const p=P(r.step[0]),n=p&&p.nodes.find(x=>x.id===r.step[1]);if(n){name=n.n;sum=firstSentence(docOf(n.n))}}
+  if(!sum&&s.text)sum=s.text;if(sum.length>170)sum=sum.slice(0,165).replace(/\s+\S*$/,'')+'…';return {name,sum}}
+function stageStops(c){const route=RIDE.route||[];return MP().stations.filter(s=>s.c===c&&s.kind!=='term'&&s.kind!=='hub'||s.c===c&&s.kind==='hub').map(s=>({s,ri:route.indexOf(s.id)})).sort((a,b)=>(a.ri<0)-(b.ri<0)||a.ri-b.ri||a.s.x-b.s.x||a.s.y-b.s.y)}
+function stageWG(st){const I=idx(),out=[];for(const k in I.wg){const n=I.wg[k].list.filter(s=>{const g=stageOf(s.proc);return g&&g.c===st.c}).length;if(n)out.push([k,n])}return out.sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))}
+function chapterHTML(ch,i){const st=ch.stage;
+  if(ch.kind==='intro'){const S=M.meta.stages||[];return `<div class="cnum">Start Here</div><h2>${NUMW[S.length]||S.length} Lines, <em>One Loan</em></h2><p class="cl">Think of the Life of Loan as a transit map. Each colored line is a stage of a mortgage, each station is a process with its own diagram, and a loan rides from the first station to one of the ends. Scroll, and follow one the whole way.</p>
+    <div class="legend2">${S.map(s=>`<div><i style="background:${DHEX[s.c]};color:${DHEX[s.c]}"></i>${esc(s.name)}${P(s.id)&&P(s.id).draft?' (draft)':''}</div>`).join('')}<div><i class="dot" style="color:#74bfeb;border-color:#74bfeb"></i>Dotted lines: work that can happen at any time</div><div><i class="ring"></i>Large rings: where a loan’s life begins and ends</div></div>`}
+  if(ch.kind==='ends')return `<div class="cnum">The End of the Line</div><h2>${NUMW[ch.ends.length]||ch.ends.length} Ways a Loan’s <em>Life Ends</em></h2><p class="cl">Every loan leaves the map at one of these stations. Choose one to see what happens there.</p>
+    <div class="ends">${ch.ends.map(s=>{const f=stopInfo(s);return `<button type="button" data-st="${esc(s.id)}"><b>${esc(s.label)}</b><small>${esc(f.sum||'')}</small></button>`}).join('')}</div>
+    <p class="clabel">Keep Going</p><div class="acts" style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn pri" type="button" data-go="journey">Ride the Whole Map&nbsp;→</button><button class="btn" type="button" data-go="explorer">Open the Diagrams</button><button class="btn" type="button" data-go="workgroups">Meet the Workgroups</button></div>`;
+  const stops=stageStops(st.c),dg=st.id?countProcs(st.id):0,w=st.id&&P(st.id)?weight(st.id):0,names=st.id?[...descNames(st.id)]:[],wgs=stageWG(st).slice(0,8),MAX=12;
+  return `<div class="cnum">Stage ${String(ch.n).padStart(2,'0')}${P(st.id)&&P(st.id).draft?' · Draft':''}</div><h2><em>${esc(st.name)}</em></h2>${editing?`<textarea data-si="${ch.n-1}" aria-label="About ${esc(st.name)}" style="width:100%;min-height:120px;font:inherit;font-size:15px;border-radius:6px;padding:8px 10px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.08);color:#fff;margin-bottom:16px">${esc(st.intro)}</textarea>`:`<p class="cl">${esc(st.intro)}</p>`}
+    <div class="cstats"><div><b>${dg}</b><span>${dg===1?'diagram':'diagrams'}</span></div><div><b>${w}</b><span>steps</span></div><div><b>${guidedCount(names)}</b><span>with MISMO write-ups</span></div></div>
+    ${stops.length?`<p class="clabel">Stops on This Line</p><ol class="stops">${stops.slice(0,MAX).map(o=>{const f=stopInfo(o.s);return `<li class="${o.ri<0?'any':''}" data-st="${esc(o.s.id)}"><b>${esc(o.s.label)}</b>${f.sum?`<small>${esc(f.sum)}</small>`:''}</li>`}).join('')}${stops.length>MAX?`<li class="more">and ${stops.length-MAX} more on the map</li>`:''}</ol>`:''}
+    ${wgs.length?`<p class="clabel">Who Writes Its Standards</p><div class="wgs">${wgs.map(x=>`<button type="button" data-wg="${esc(x[0])}">${esc(x[0])} · ${x[1]}</button>`).join('')}</div>`:''}
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn pri" type="button" data-open="${esc(st.id||'')}">Open the ${esc(st.short||st.name)} Diagrams&nbsp;→</button></div>`}
+function renderStory(){const ha=$('#heroart'),sm=$('#smap');if(!ha||!sm||!M.meta||!MP())return;
+  const key=JSON.stringify(MP())+'|'+(RIDE.len|0);
+  if(STORY.key!==key){STORY.key=key;ha.innerHTML=nightMap('h')+cometSVG('h',!RM);sm.innerHTML=nightMap('s')+cometSVG('s',false);
+    $$('#smap .sg').forEach(g=>{g.onclick=()=>{const s=stById(g.dataset.id);if(s)openStation(s)};g.addEventListener('mouseenter',e=>{const s=stById(g.dataset.id);if(s)tipStation(s,e)});g.addEventListener('mousemove',moveTip);g.addEventListener('mouseleave',hideTip)})}
+  const CH=storyChapters();STORY.ch=CH;
+  $('#chapters').innerHTML=CH.map((c,i)=>`<section class="chap" data-i="${i}" style="--c:${c.c}"><div class="ccard">${chapterHTML(c,i)}</div></section>`).join('');
+  $('#sprog').innerHTML=CH.map(c=>`<i style="--c:${c.c}"></i>`).join('');
+  $$('#chapters [data-st]').forEach(b=>b.onclick=()=>{const s=stById(b.dataset.st);if(s)openStation(s)});
+  $$('#chapters [data-wg]').forEach(b=>b.onclick=()=>openWG(b.dataset.wg));
+  $$('#chapters [data-open]').forEach(b=>b.onclick=()=>{if(b.dataset.open){navPath=[M.meta.root,b.dataset.open];openProc(b.dataset.open)}});
+  $$('#chapters [data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
+  $$('#chapters textarea[data-si]').forEach(t=>t.oninput=()=>{if(!t.dataset.s){snapU();t.dataset.s=1}M.meta.stages[+t.dataset.si].intro=t.value;touchM()});
+  if(STORY.io)STORY.io.disconnect();
+  STORY.io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)storyGo(+e.target.dataset.i)}),{rootMargin:'-42% 0px -42% 0px'});
+  $$('#chapters .chap').forEach(c=>STORY.io.observe(c));
+  const i0=STORY.i<0?0:Math.min(STORY.i,CH.length-1);STORY.i=-1;storyGo(i0,true);
+  renderWeb()}
+function storyGo(i,now){const CH=STORY.ch,ch=CH[i];if(!ch||i===STORY.i)return;STORY.i=i;
+  $$('#chapters .chap').forEach(c=>c.classList.toggle('on',+c.dataset.i===i));
+  $$('#sprog i').forEach((b,k)=>{b.classList.toggle('on',k===i);b.classList.toggle('done',k<i)});
+  const sm=$('#smap');sm.dataset.on=ch.key;$('#shud-b').textContent=ch.t;$('#shud-b').style.color=ch.c;
+  let pts=[];if(ch.kind==='stage')pts=MP().stations.filter(s=>s.c===ch.key);else if(ch.kind==='ends')pts=ch.ends;
+  let vb=[20,30,1440,900];
+  if(pts.length){let x0=Math.min(...pts.map(s=>s.x)),x1=Math.max(...pts.map(s=>s.x)),y0=Math.min(...pts.map(s=>s.y)),y1=Math.max(...pts.map(s=>s.y));const pad=130;x0-=pad;x1+=pad+110;y0-=pad*1.2;y1+=pad;let w=Math.max(560,x1-x0),h=Math.max(400,y1-y0);const cx=(x0+x1)/2,cy=(y0+y1)/2;vb=[cx-w/2,cy-h/2,w,h]}
+  const route=RIDE.route||[];let tgt=STORY.len;
+  if(ch.kind==='intro')tgt=0;else if(ch.kind==='ends')tgt=RIDE.len;else{let k=-1;route.forEach((id,j)=>{const s=stById(id);if(s&&s.c===ch.key)k=j});if(k>=0)tgt=RIDE.at[k]||0}
+  if(ch.kind==='stage'){const st=ch.stage;$('#shud-s').textContent=`${st.id?countProcs(st.id):0} diagrams · ${st.id&&P(st.id)?weight(st.id):0} steps`}else if(ch.kind==='ends')$('#shud-s').textContent=`${ch.ends.length} ends`;else $('#shud-s').textContent=`${(M.meta.stages||[]).length} stages · ${MP().stations.length} stations`;
+  animStory(vb,tgt,now||RM)}
+function placeStoryLoan(L){const p=$('#sroute');if(!p)return;const len=p.getTotalLength();const at=l=>p.getPointAtLength(Math.max(0,Math.min(len,l)));const h=at(L);
+  const g=$('#sloan');if(!g)return;g.querySelectorAll('.hd,.halo').forEach(c=>{c.setAttribute('cx',h.x);c.setAttribute('cy',h.y)});
+  g.querySelectorAll('.tr').forEach((c,k)=>{const q=at(L-(13-k)*7);c.setAttribute('cx',q.x);c.setAttribute('cy',q.y)})}
+function animStory(vb,tgt,now){const sm=$('#smap');cancelAnimationFrame(STORY.raf);const v0=STORY.vb.slice(),l0=STORY.len,t0=performance.now(),D=now?0:1500,ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+  const step=t=>{const k=D?Math.min(1,(t-t0)/D):1,e=ease(k);const v=v0.map((x,j)=>x+(vb[j]-x)*e);sm.setAttribute('viewBox',v.map(x=>x.toFixed(1)).join(' '));STORY.vb=v;const L=l0+(tgt-l0)*e;STORY.len=L;placeStoryLoan(L);if(k<1)STORY.raf=requestAnimationFrame(step)};
+  STORY.raf=requestAnimationFrame(step);if(now)step(t0+1)}
+function renderWeb(){const svg=$('#web');if(!svg)return;const I=idx(),S=(M.meta.stages||[]);const pairs={},tot={},stTot={};
+  for(const k in I.wg)I.wg[k].list.forEach(s=>{const g=stageOf(s.proc);if(!g)return;(pairs[k]=pairs[k]||{})[g.c]=(pairs[k][g.c]||0)+1;tot[k]=(tot[k]||0)+1;stTot[g.c]=(stTot[g.c]||0)+1});
+  const wgs=Object.keys(tot).sort((a,b)=>tot[b]-tot[a]||a.localeCompare(b));const stg=S.filter(s=>stTot[s.c]);if(!wgs.length){svg.innerHTML='';return}
+  const W=1360,GR=7,GL=30,T=wgs.reduce((a,k)=>a+tot[k],0),H=Math.max(560,wgs.length*25),sc=Math.min(9,(H-GR*(wgs.length-1))/T);
+  const R={};let y=10;wgs.forEach(k=>{const h=Math.max(4,tot[k]*sc);R[k]={y:y+Math.max(0,(24-h)/2)*(h<24?1:0),h,o:0};y+=Math.max(h,24)+GR});const HH=y;
+  const LT=stg.reduce((a,s)=>a+stTot[s.c]*sc,0)+GL*(stg.length-1);let ly=10+(HH-10-LT)/2;const Lp={};stg.forEach(s=>{const h=stTot[s.c]*sc;Lp[s.c]={y:ly,h,o:0};ly+=h+GL});
+  const xL=250,xR=W-560,nw=14;let rb='',nd='',lb='';
+  stg.forEach(s=>{wgs.forEach(k=>{const n=(pairs[k]||{})[s.c];if(!n)return;const h=n*sc,a=Lp[s.c],b=R[k];const y1=a.y+a.o,y2=y1+h,y3=b.y+b.o,y4=y3+h;a.o+=h;b.o+=h;const x1=xL+nw,x2=xR,mx=(x1+x2)/2;
+    rb+=`<path class="rb" data-s="${s.c}" data-w="${esc(k)}" d="M${x1},${y1.toFixed(1)} C${mx},${y1.toFixed(1)} ${mx},${y3.toFixed(1)} ${x2},${y3.toFixed(1)} L${x2},${y4.toFixed(1)} C${mx},${y4.toFixed(1)} ${mx},${y2.toFixed(1)} ${x1},${y2.toFixed(1)}Z" fill="url(#wg-${s.c})"><title>${esc(s.name)} → ${esc(k)}: ${n} ${n===1?'step':'steps'}</title></path>`})});
+  stg.forEach(s=>{const a=Lp[s.c];nd+=`<rect class="nd2" data-s="${s.c}" x="${xL}" y="${a.y.toFixed(1)}" width="${nw}" height="${Math.max(2,a.h).toFixed(1)}" rx="2" fill="${DHEX[s.c]}"/>`;lb+=`<text class="sl2" x="${xL-14}" y="${(a.y+a.h/2-2).toFixed(1)}" text-anchor="end" style="fill:${DHEX[s.c]}">${esc(s.short||s.name)}</text><text class="sl3" x="${xL-14}" y="${(a.y+a.h/2+16).toFixed(1)}" text-anchor="end">${stTot[s.c]} ${stTot[s.c]===1?'step':'steps'}</text>`});
+  wgs.forEach(k=>{const b=R[k];nd+=`<rect class="nd2" data-w="${esc(k)}" x="${xR}" y="${b.y.toFixed(1)}" width="${nw}" height="${b.h.toFixed(1)}" rx="2" fill="#a9d8f3"/>`;lb+=`<text class="wl" data-w="${esc(k)}" x="${xR+nw+12}" y="${(b.y+b.h/2+5).toFixed(1)}">${esc(k)} <tspan class="wl n">${tot[k]}</tspan></text>`});
+  const defs=`<defs>${stg.map(s=>`<linearGradient id="wg-${s.c}" x1="0" x2="1"><stop offset="0" stop-color="${DHEX[s.c]}"/><stop offset="1" stop-color="${DHEX[s.c]}" stop-opacity=".55"/></linearGradient>`).join('')}</defs>`;
+  svg.setAttribute('viewBox',`0 0 ${W} ${HH+10}`);svg.innerHTML=defs+rb+nd+lb;
+  const hl=(s,w)=>{svg.classList.add('hl');$$('#web .rb').forEach(r=>r.classList.toggle('on',(s&&r.dataset.s===s)||(w&&r.dataset.w===w)));const on=new Set($$('#web .rb.on').map(r=>r.dataset.w));$$('#web .wl[data-w]').forEach(t=>t.classList.toggle('on',on.has(t.dataset.w)))};
+  const off=()=>{svg.classList.remove('hl');$$('#web .on').forEach(x=>x.classList.remove('on'))};
+  $$('#web .rb').forEach(r=>{r.onmouseenter=()=>hl(null,r.dataset.w);r.onmouseleave=off;r.onclick=()=>openWG(r.dataset.w)});
+  $$('#web [data-w]:not(.rb)').forEach(r=>{r.style.cursor='pointer';r.onmouseenter=()=>hl(null,r.dataset.w);r.onmouseleave=off;r.onclick=()=>openWG(r.dataset.w)});
+  $$('#web .nd2[data-s]').forEach(r=>{r.onmouseenter=()=>hl(r.dataset.s);r.onmouseleave=off;r.onclick=()=>{const st=S.find(x=>x.c===r.dataset.s);if(st&&st.id){navPath=[M.meta.root,st.id];openProc(st.id)}}})}
 const KEYS=[
  ['<circle cx="32" cy="22" r="13" class="k-box" style="stroke:var(--ink-2)"/>','Start','Where a process begins.'],
  ['<circle cx="32" cy="22" r="13" class="k-box" style="stroke:var(--navy);stroke-width:4"/>','End','Where it finishes.'],
@@ -194,10 +278,6 @@ const KEYS=[
  ['<circle cx="32" cy="22" r="13" class="k-box" style="stroke:var(--ink-2)"/><circle cx="32" cy="22" r="9.5" fill="none" style="stroke:var(--ink-2);stroke-width:1.4"/>','Event Along the Way','Something that happens mid-process, like a payoff arriving.'],
  ['<rect x="4" y="5" width="56" height="34" rx="7" fill="none" stroke="var(--border-strong)" stroke-dasharray="5 4" stroke-width="1.6"/><rect x="12" y="15" width="18" height="14" rx="3" class="k-box"/><rect x="34" y="15" width="18" height="14" rx="3" class="k-box"/>','Group','Steps done as needed, in any order.'],
  ['<path d="M6 22h44" class="k-ink"/><path d="M48 17l8 5-8 5z" fill="var(--ink-2)"/><text x="16" y="15" class="k-txt">Yes</text>','Arrow','What comes next. A label says when.']];
-function heroArt(){const svg=$('#heroart');if(!svg||svg.dataset.done)return;svg.dataset.done=1;let h=mapSVG({pfx:'h',bare:1});
-  h+=MP().stations.map(s=>`<circle class="hs" cx="${s.x}" cy="${s.y}" r="${s.kind?9:s.small?4:6}" style="stroke:${LC[s.c]};opacity:0;animation:fadein .5s ${(1.2+Math.random()*1.4).toFixed(2)}s forwards"/>`).join('');
-  if(!RM)MP().lines.forEach(l=>{if(l.cls)return;const d=lineD(l);for(let j=0;j<2;j++)h+=`<circle r="4" fill="#fff" opacity=".9"><animateMotion dur="${(9+Math.random()*6).toFixed(1)}s" begin="${(2.5+j*3).toFixed(1)}s" repeatCount="indefinite" path="${d}"/></circle>`});
-  svg.innerHTML=h;$$('#heroart .ln').forEach((p,i)=>p.style.animationDelay=(i*.15).toFixed(2)+'s')}
 function countProcs(k,seen=new Set()){const p=P(k);if(!p||seen.has(k))return 0;seen.add(k);let c=1;for(const n of p.nodes)if(n.to&&P(n.to)&&!seen.has(n.to))c+=countProcs(n.to,seen);return c}
 
 /* ---------------- transit map ---------------- */
@@ -225,10 +305,12 @@ function stationSVG(s){const r0=stRef(s);const w=r0&&r0.proc&&P(r0.proc)?weight(
     if(s.pos==='a')y=s.y-r-8-(L.length-1)*lh;else if(s.pos==='b')y=s.y+r+17;else if(s.pos==='r'){x=s.x+r+9;a='start';y=s.y+5-(L.length-1)*lh/2}else if(s.pos==='l'){x=s.x-r-9;a='end';y=s.y+5-(L.length-1)*lh/2}else if(s.pos==='bl'){x=s.x-r-6;a='end';y=s.y+r+14}else if(s.pos==='ar'){x=s.x+r+8;a='start';y=s.y-r-4}else if(s.pos==='al'){x=s.x-r-4;a='end';y=s.y-r-8}
     lab=L.map((t,j)=>`<text class="sl${big?' t':''}" x="${x}" y="${y+j*lh}" text-anchor="${a}">${esc(t)}</text>`).join('')}
   return `<g class="stn${s.kind==='term'?' term':''}" data-id="${esc(s.id)}" tabindex="0" role="button" aria-label="${esc(s.label)}">${g}${lab}</g>`}
-function mapSVG(opts={}){const m=MP();let h=`<defs><pattern id="mgrid${opts.pfx||''}" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M30 0H0V30" fill="none" stroke="var(--paper-grid)" stroke-width="1"/></pattern><filter id="glow${opts.pfx||''}" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="3"/></filter></defs>`;
+function mapSVG(opts={}){const m=MP();let h=`<defs><pattern id="mgrid${opts.pfx||''}" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M30 0H0V30" fill="none" stroke="var(--paper-grid)" stroke-width="1"/></pattern><filter id="glow${opts.pfx||''}" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="8"/></filter></defs>`;
   if(!opts.bare)h+=`<rect x="-200" y="-60" width="1860" height="990" fill="url(#mgrid${opts.pfx||''})"/>`+(m.notes||[]).map(n=>`<text class="sl n" x="${n[0]}" y="${n[1]}" text-anchor="${n[3]||'start'}">${esc(n[2])}</text>`).join('');
   m.lines.forEach(l=>{h+=`<path class="ln-halo" d="${lineD(l)}"/>`});
+  if(!opts.bare)m.lines.forEach(l=>{h+=`<path class="ln-glow" d="${lineD(l)}" style="stroke:${LC[l.c]}" filter="url(#glow${opts.pfx||''})"/>`});
   m.lines.forEach((l,i)=>{h+=`<path id="${opts.pfx||'m'}l${i}" class="ln ${l.cls||''}" d="${lineD(l)}" style="stroke:${LC[l.c]}"/>`});
+  if(!opts.bare&&!RM)m.lines.forEach((l,i)=>{if(l.cls!=='dash')h+=`<path class="ln-flow" d="${lineD(l)}" style="animation-duration:${(1.8+((i*7)%10)/7).toFixed(2)}s"/>`});
   return h}
 function renderMap(){
   const svg=$('#msvg');let h=mapSVG();h+='<g id="mshare"></g><g id="mtrains"></g>';
@@ -432,7 +514,7 @@ async function play(){if(playing){playing=false;return}const p=P(cur);if(!p||!p.
 
 /* open a diagram */
 let skipHash=false;
-function openProc(k,o={}){if(!P(k))return;cur=k;sel=null;selE=null;playing=false;
+function openProc(k,o={}){if(!P(k))return;if(GAL.on&&!o.keepGal)galaxy(false);cur=k;sel=null;selE=null;playing=false;
   if(!navPath.length||navPath[navPath.length-1]!==k){const i=navPath.indexOf(k);navPath=i>=0?navPath.slice(0,i+1):(PA[k]||[M.meta.root,k])}
   if(!o.noHash){const h='#p-'+slug(P(k).name);if(location.hash!==h)try{history.replaceState(history.state,'',location.pathname+location.search+h)}catch(e){}}
   showPage('explorer');const p=P(k),s=stageOf(k),d=docOf(p.name);
@@ -590,6 +672,49 @@ function toBPMN(k){const p=P(k);const tag={S:'startEvent',E:'endEvent',T:'task',
   const ed=p.flows.map(f=>{const pts=flowPts(p,f)||[];return `<bpmndi:BPMNEdge id="${x(f.id)}_di" bpmnElement="${x(f.id)}">${pts.map(q=>`<di:waypoint x="${Math.round(q[0])}" y="${Math.round(q[1])}"/>`).join('')}</bpmndi:BPMNEdge>`}).join('');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="defs_${x(k)}" targetNamespace="https://www.mismo.org/life-of-loan"><bpmn:process id="${x(k)}" name="${x(p.name)}" isExecutable="false">${top.map(el).join('')}${topF.map(fl).join('')}</bpmn:process><bpmndi:BPMNDiagram id="dia_${x(k)}"><bpmndi:BPMNPlane id="plane_${x(k)}" bpmnElement="${x(k)}">${sh}${ed}</bpmndi:BPMNPlane></bpmndi:BPMNDiagram></bpmn:definitions>`}
 
+
+/* ---------------- the constellation: every diagram around the whole ---------------- */
+let GAL={on:false,vb:[-760,-700,1520,1400],pan:null};
+function galTree(){const root=M.meta.root,kids={};Object.keys(PA).forEach(k=>{const p=PA[k];if(p.length>1){const par=p[p.length-2];(kids[par]=kids[par]||[]).push(k)}});
+  const order=(M.meta.stages||[]).map(s=>s.id);if(kids[root])kids[root].sort((a,b)=>{const ia=order.indexOf(a),ib=order.indexOf(b);return (ia<0?99:ia)-(ib<0?99:ib)});
+  Object.keys(kids).forEach(k=>{if(k!==root)kids[k].sort((a,b)=>P(a).name.localeCompare(P(b).name))});return {root,kids}}
+function renderGalaxy(){const svg=$('#gsvg');if(!svg||!M.meta)return;const {root,kids}=galTree();const leaves={};const L=k=>leaves[k]??(leaves[k]=(kids[k]||[]).length?(kids[k]||[]).reduce((t,c)=>t+L(c),0):1);L(root);
+  const RAD=[0,175,330,450,545,615,670,715,750],pos={};const place=(k,a0,a1,d)=>{const a=(a0+a1)/2,r=RAD[Math.min(d,RAD.length-1)];pos[k]={a,r,d,x:r*Math.cos(a)*1.5,y:r*Math.sin(a)*.86};let t=a0;const sh=c=>d===0?L(c)+5:L(c),tot=(kids[k]||[]).reduce((s,c)=>s+sh(c),0);(kids[k]||[]).forEach(c=>{const span=(a1-a0)*sh(c)/tot;place(c,t,t+span,d+1);t+=span})};
+  place(root,-Math.PI/2,Math.PI*1.5,0);
+  const col=k=>{const s=stageOf(k);return s?DHEX[s.c]:'#a9d8f3'};let rnd=7;const R=()=>(rnd=(rnd*9301+49297)%233280)/233280;
+  let h=`<defs><filter id="gglow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="6"/></filter><radialGradient id="gcore"><stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="#a9d8f3"/><stop offset="1" stop-color="#2477b8"/></radialGradient></defs>`;
+  for(let i=0;i<340;i++){const x=-1400+R()*2800,y=-900+R()*1800;h+=`<circle class="gstar" cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${(R()*1.3+.2).toFixed(2)}" opacity="${(R()*.6+.1).toFixed(2)}"/>`}
+  [175,330,450,545,615,670].forEach(r=>h+=`<ellipse cx="0" cy="0" rx="${r*1.5}" ry="${r*.86}" fill="none" stroke="rgba(116,191,235,.08)" stroke-dasharray="2 7"/>`);
+  const pol=(a,r)=>[r*Math.cos(a)*1.5,r*Math.sin(a)*.86];
+  Object.keys(pos).forEach(k=>{if(k===root)return;const par=PA[k][PA[k].length-2],p0=pos[par],p1=pos[k];const m=(p0.r+p1.r)/2,c1=pol(p0.a,m),c2=pol(p1.a,m);
+    h+=`<path class="glink" data-k="${esc(k)}" d="M${p0.x.toFixed(1)},${p0.y.toFixed(1)} C${c1[0].toFixed(1)},${c1[1].toFixed(1)} ${c2[0].toFixed(1)},${c2[1].toFixed(1)} ${p1.x.toFixed(1)},${p1.y.toFixed(1)}" style="stroke:${col(k)}"/>`});
+  const ks=Object.keys(pos).sort((a,b)=>pos[a].d-pos[b].d);
+  ks.forEach(k=>{const o=pos[k],w=weight(k),r=k===root?52:o.d===1?Math.max(18,9+Math.sqrt(w)*2):Math.max(7,5+Math.sqrt(w)*1.5),c=k===root?'url(#gcore)':col(k),delay=(.15+o.d*.22+((o.a+Math.PI)%(Math.PI*2))*.04).toFixed(2);
+    let lab='';const nm=P(k).name;
+    if(k===root)lab=`<text x="0" y="${r+34}" text-anchor="middle">${esc(nm.toUpperCase())}</text>`;
+    else if(o.d===1){const [lx,ly]=pol(o.a,o.r+r/1.2+16);const anc=Math.abs(Math.cos(o.a))<.25?'middle':Math.cos(o.a)>0?'start':'end';lab=`<text x="${lx.toFixed(1)}" y="${(ly+6).toFixed(1)}" text-anchor="${anc}">${esc(nm.length>34?(stageOf(k)||{}).short||nm:nm)}</text>`}
+    else{let deg=o.a*180/Math.PI;const flip=Math.cos(o.a)<0;const t=nm.length>40?nm.slice(0,38)+'…':nm;lab=`<text transform="translate(${o.x.toFixed(1)},${o.y.toFixed(1)}) rotate(${(flip?deg+180:deg).toFixed(1)})" x="${flip?-(r+7):r+7}" y="4" text-anchor="${flip?'end':'start'}">${esc(t)}</text>`}
+    h+=`<g class="gnode gpop d${Math.min(o.d,3)}" data-k="${esc(k)}" style="animation-delay:${delay}s"><circle class="gh" cx="${o.x.toFixed(1)}" cy="${o.y.toFixed(1)}" r="${(r*1.9).toFixed(1)}" fill="${k===root?'#74bfeb':col(k)}" filter="url(#gglow)"/><circle class="gc" cx="${o.x.toFixed(1)}" cy="${o.y.toFixed(1)}" r="${r.toFixed(1)}" fill="${c}"/>${lab}<title>${esc(nm)}: ${w} steps</title></g>`});
+  svg.innerHTML=h;GAL.pos=pos;
+  $('#ghud-s').textContent=`${Object.keys(pos).length} diagrams · ${stats().steps} steps`;
+  $('#gleg').innerHTML=(M.meta.stages||[]).map(s=>`<div><i style="background:${DHEX[s.c]};color:${DHEX[s.c]}"></i>${esc(s.short||s.name)}</div>`).join('');
+  const chain=k=>{const set=new Set(PA[k]||[]);const add=x=>{set.add(x);(kids[x]||[]).forEach(add)};add(k);return set};
+  $$('#gsvg .gnode').forEach(g=>{const k=g.dataset.k;
+    g.onmouseenter=()=>{const set=chain(k);$('#galaxy').classList.add('hl');$$('#gsvg .gnode').forEach(n=>n.classList.toggle('on',set.has(n.dataset.k)));$$('#gsvg .glink').forEach(l=>l.classList.toggle('on',set.has(l.dataset.k)&&(PA[l.dataset.k]||[]).some(x=>x===k)||(PA[k]||[]).includes(l.dataset.k)))};
+    g.onmouseleave=()=>{$('#galaxy').classList.remove('hl');$$('#gsvg .on').forEach(n=>n.classList.remove('on'))};
+    g.onclick=e=>{if(GAL.moved)return;clearTimeout(GAL.ct);GAL.ct=setTimeout(()=>showProcSummary(k,true),280)};
+    g.ondblclick=()=>{clearTimeout(GAL.ct);galaxy(false);navPath=PA[k]||[root,k];openProc(k,{dive:1})}});
+  galApply()}
+function galApply(){$('#gsvg').setAttribute('viewBox',GAL.vb.map(v=>v.toFixed(1)).join(' '));$('#galaxy').classList.toggle('near',GAL.vb[2]<1500)}
+function galaxy(on){GAL.on=on;$('#galaxy').hidden=!on;$('#b-gal').classList.toggle('on',on);$('#b-gal span').textContent=on?'Back to the Diagram':'Constellation';
+  ['#b-play','#b-fit','#b-zin','#b-zout','#b-bpmn'].forEach(s=>{const b=$(s);if(b)b.hidden=on});$('.xmain').classList.toggle('galon',on);if(on){closeRR();GAL.vb=[-1100,-700,2200,1400];renderGalaxy();try{history.replaceState(history.state,'',location.pathname+location.search+'#constellation')}catch(e){}}
+  else if(cur&&P(cur))try{history.replaceState(history.state,'',location.pathname+location.search+'#p-'+slug(P(cur).name))}catch(e){}}
+$('#b-gal').onclick=()=>{if(!GAL.on&&!(cur&&P(cur))){navPath=[M.meta.root];openProc(M.meta.root)}galaxy(!GAL.on)};
+(()=>{const g=$('#galaxy');const pt=e=>{const r=g.getBoundingClientRect(),vb=GAL.vb,k=Math.max(vb[2]/r.width,vb[3]/r.height);return {k,x:vb[0]+(e.clientX-r.left-(r.width-vb[2]/k)/2)*k,y:vb[1]+(e.clientY-r.top-(r.height-vb[3]/k)/2)*k}};
+  g.addEventListener('wheel',e=>{e.preventDefault();e.stopPropagation();const p=pt(e),f=e.deltaY>0?1.12:1/1.12,vb=GAL.vb;const w=Math.min(3000,Math.max(260,vb[2]*f)),h=w*vb[3]/vb[2];GAL.vb=[p.x-(p.x-vb[0])*w/vb[2],p.y-(p.y-vb[1])*h/vb[3],w,h];galApply()},{passive:false});
+  g.addEventListener('pointerdown',e=>{e.stopPropagation();GAL.pan={x:e.clientX,y:e.clientY,vb:GAL.vb.slice(),k:pt(e).k};GAL.moved=false});
+  g.addEventListener('pointermove',e=>{const P0=GAL.pan;if(!P0)return;const dx=e.clientX-P0.x,dy=e.clientY-P0.y;if(Math.abs(dx)+Math.abs(dy)>4){GAL.moved=true;g.classList.add('grab')}if(GAL.moved){GAL.vb=[P0.vb[0]-dx*P0.k,P0.vb[1]-dy*P0.k,P0.vb[2],P0.vb[3]];galApply()}});
+  addEventListener('pointerup',()=>{GAL.pan=null;g.classList.remove('grab');setTimeout(()=>GAL.moved=false,0)})})();
 /* ---------------- system health ---------------- */
 function renderHealth(){const el=$('#health');if(!el)return;const kb=o=>new TextEncoder().encode(JSON.stringify(o,null,2)).length,sm=SV.meta?kb({format:'mismo-lol-2',meta:SV.meta,procs:SV.procs}):0,sd=kb({docs:SV.docs}),size=Math.max(sm,sd),LIM=716800;
   const ago=t=>{if(!t)return'not yet';const m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' hr ago'};
@@ -623,10 +748,11 @@ function showPage(pg,quiet){$$('.page').forEach(s=>s.classList.remove('on'));con
 function go(pg){if(!ready)return;if(pg==='explorer'){const k=cur&&P(cur)?cur:M.meta.root;navPath=PA[k]||[M.meta.root];openProc(k);return}showPage(pg);const h=pg==='start'?'':'#'+pg;if(location.hash!==h)try{history.replaceState(history.state,'',location.pathname+location.search+h)}catch(e){}window.scrollTo(0,0);if(window.MismoBack)MismoBack.check()}
 $$('.hq nav button').forEach(b=>b.addEventListener('click',()=>go(b.dataset.hq)));
 $$('[data-go]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));
+$('#b-story').onclick=$('#b-cue').onclick=()=>$('#story').scrollIntoView({behavior:RM?'auto':'smooth'});
 $('#b-tour').onclick=()=>{go('journey');RIDE.i=0;setTimeout(()=>{if(!RIDE.on)toggleRide()},700)};
 function route(){const h=location.hash.slice(1);
   if(h.startsWith('p-')){const k=Object.keys(M.procs).find(x=>slug(M.procs[x].name)===h.slice(2));if(k){navPath=PA[k]||[M.meta.root,k];openProc(k,{noHash:1});return}}
-  if(['journey','workgroups','products','changes','help','start','health'].includes(h)){showPage(h);return}showPage('start')}
+  if(h==='constellation'){navPath=[M.meta.root];openProc(M.meta.root,{noHash:1});galaxy(true);return}if(['journey','workgroups','products','changes','help','start','health'].includes(h)){showPage(h);return}showPage('start')}
 addEventListener('hashchange',()=>{if(ready)route()});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&RR.classList.contains('open')){closeRR();sel=null;selE=null;markSel();showHandles()}if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'&&editing&&!/INPUT|TEXTAREA/.test(e.target.tagName)){e.preventDefault();doUndo()}});
 
